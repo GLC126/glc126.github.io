@@ -7680,5 +7680,6 @@ window.__wallIntroLegacy = function () {
   document.addEventListener("keydown", kick, true);
 })();
 </script>
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(function(){});}</script>
 </body>
 </html>
