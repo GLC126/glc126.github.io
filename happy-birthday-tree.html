@@ -5312,14 +5312,14 @@ if(texture2D(uWindowMask,vWindowUv).g<.25)discard;`)},v.customProgramCacheKey=()
     try {
       await wind.play();
       windStarted = true;
-      fadeTo(wind, 0.15, 1500);
+      fadeTo(wind, 0.05, 1500);
     } catch {}
   }
 
   function ringBell() {
     if (!soundEnabled) return;
     bell.currentTime = 0;
-    bell.volume = 0.28;
+    bell.volume = 0.1;
     bell.play().catch(() => {});
   }
 
