@@ -4548,7 +4548,7 @@ async function apiFetch(path, opts, tries) {
   let lastErr;
   for (let i = 0; i < n; i++) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 12000);
+    const timer = setTimeout(() => ctrl.abort(), 7000);
     try {
       const init = Object.assign({ cache: 'no-store', signal: ctrl.signal }, opts || {});
       const r = await fetch(API + path, init);
@@ -4579,7 +4579,7 @@ function saveMine() {
   try { localStorage.setItem(MINE_KEY, JSON.stringify([...mine])); } catch (e) {}
 }
 
-let lastSig = '';
+let lastSig = null;
 let lastFetchAt = 0;
 function wishSig(list) {
   return list.map((w) => w.id + ':' + (w.likes || 0)).join(',');
@@ -4609,6 +4609,7 @@ async function fetchWishes(silent) {
     const sig = wishSig(list);
     const prevIds = new Set(wishes.map((w) => w.id));
     const freshIds = silent ? list.filter((w) => !prevIds.has(w.id)).map((w) => w.id) : [];
+    skelEl.hidden = true;
     if (sig === lastSig) { lastCount = wishes.length; return true; }
     if (silent && list.length > wishes.length) {
       pendingNew = list.length - wishes.length;
@@ -4619,6 +4620,7 @@ async function fetchWishes(silent) {
     skelEl.hidden = true;
     render();
     flashFresh(freshIds);
+    saveLocal(wishes);
     return true;
   } catch (e) {
     skelEl.hidden = true;
@@ -4768,7 +4770,7 @@ function startPolling() {
     if (document.hidden) return;
     if (document.activeElement === textEl) return;
     fetchWishes(true);
-  }, 8000);
+  }, 12000);
   if (!window.__liveBound) {
     window.__liveBound = true;
     document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchWishes(true); });
@@ -6708,6 +6710,15 @@ window.__wallIntroLegacy = function () {
 
 /* ---------- 启动 ---------- */
 (async function boot() {
+  // 先用本地缓存秒出一版，弱网也不至于空白
+  try {
+    const cached = loadLocal();
+    if (cached && cached.length) {
+      wishes = cached.slice().sort((a, b) => b.ts - a.ts);
+      skelEl.hidden = true;
+      render();
+    }
+  } catch (e) {}
   observeRise();
   await fetchWishes(false);
   observeRise();
