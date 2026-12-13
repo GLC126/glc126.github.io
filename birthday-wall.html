@@ -7709,7 +7709,7 @@ window.__wallIntroLegacy = function () {
   var layer = document.getElementById('dmLayer');
   if (!layer) return;
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
-  var list = [], idx = 0, timer = null, track = 0;
+  var list = [], idx = 0, timer = null, track = 0, lastKey = '';
 
   function toText(w) {
     var t = String(w.text || '').replace(/\s+/g, ' ').trim();
@@ -7720,6 +7720,7 @@ window.__wallIntroLegacy = function () {
   function fire() {
     if (document.hidden || reduce && reduce.matches) return;
     if (!list.length) return;
+    if (layer.childElementCount > 8) return;
     var w = list[idx % list.length];
     idx++;
     var el = document.createElement('span');
@@ -7727,10 +7728,12 @@ window.__wallIntroLegacy = function () {
     el.textContent = toText(w);
     el.style.top = (track % 3) * 29 + 'px';
     track++;
-    el.style.animationDuration = (16 + Math.random() * 8).toFixed(1) + 's';
+    var dur = 16 + Math.random() * 8;
+    el.style.animationDuration = dur.toFixed(1) + 's';
     el.style.opacity = (0.26 + Math.random() * 0.16).toFixed(2);
     layer.appendChild(el);
     el.addEventListener('animationend', function () { el.remove(); });
+    setTimeout(function () { if (el.parentNode) el.remove(); }, (dur + 3) * 1000);
   }
 
   function tick() {
@@ -7740,6 +7743,9 @@ window.__wallIntroLegacy = function () {
 
   window.__dmSync = function (arr) {
     list = (arr || []).filter(function (w) { return w && w.text; });
+    var k = list.map(function (w) { return w.id; }).join(',');
+    if (k && k === lastKey) return;
+    lastKey = k;
     idx = 0;
     if (!timer) tick();
     fire();
