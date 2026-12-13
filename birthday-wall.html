@@ -1976,11 +1976,40 @@ footer {
 @keyframes dmFly{from{transform:translate3d(0,0,0)}to{transform:translate3d(calc(-100vw - 100%),0,0)}}
 @media (max-width:640px){.dm-layer{top:58px;height:84px}.dm{font-size:12px;letter-spacing:.01em}}
 @media (prefers-reduced-motion:reduce){.dm-layer{display:none}}
+
+/* ===== 首次进入：留名窗口 ===== */
+.nick-mask{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:22px;
+  background:rgba(5,8,6,.74);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.nick-mask[hidden]{display:none}
+.nick-card{width:min(360px,100%);border:1px solid rgba(241,236,224,.18);background:rgba(13,16,12,.97);
+  padding:28px 24px 18px;color:#f1ece0;box-shadow:0 24px 70px rgba(0,0,0,.5)}
+.nick-kicker{font-size:10px;letter-spacing:.22em;color:rgba(241,236,224,.42);margin-bottom:14px}
+.nick-card h3{font-size:21px;font-weight:500;letter-spacing:.04em;margin:0 0 10px}
+.nick-card p{font-size:12.5px;line-height:1.8;color:rgba(241,236,224,.6);margin:0 0 18px}
+.nick-card input{width:100%;background:transparent;border:0;border-bottom:1px solid rgba(241,236,224,.28);
+  color:#f1ece0;font-size:15px;padding:9px 2px;outline:none;font-family:inherit}
+.nick-card input::placeholder{color:rgba(241,236,224,.3)}
+.nick-card input:focus{border-bottom-color:rgba(241,236,224,.62)}
+.nick-ok{width:100%;margin-top:18px;background:#f1ece0;color:#0d100c;border:0;padding:12px 0;
+  font-size:13px;letter-spacing:.14em;font-family:inherit;cursor:pointer}
+.nick-skip{width:100%;margin-top:8px;background:transparent;border:0;color:rgba(241,236,224,.38);
+  font-size:11.5px;letter-spacing:.1em;padding:8px 0;cursor:pointer;font-family:inherit}
 </style>
 
 </head>
 <body>
 <div class="dm-layer" id="dmLayer" aria-hidden="true"></div>
+
+<div class="nick-mask" id="nickMask" hidden>
+  <div class="nick-card">
+    <div class="nick-kicker">BEFORE YOU WRITE</div>
+    <h3>留个名字</h3>
+    <p>微信不会把昵称给网页，你在这里自己写一个。<br>之后写祝福，署名会自动填上。</p>
+    <input id="nickInput" maxlength="12" placeholder="比如：小蝉" autocomplete="off">
+    <button class="nick-ok" id="nickOk" type="button">进 墙</button>
+    <button class="nick-skip" id="nickSkip" type="button">先随便看看</button>
+  </div>
+</div>
 <div class="scroll-progress" aria-hidden="true"><i></i></div>
 <div class="wall-cinema" aria-hidden="true">
   <video class="wall-cinema-video" autoplay muted loop playsinline preload="auto">
@@ -7438,14 +7467,14 @@ window.__wallIntroLegacy = function () {
     try {
       await fire.play();
       fireStarted = true;
-      fadeTo(fire, 0.12, 1800);
+      fadeTo(fire, 0.05, 1800);
     } catch {}
   }
 
   function playPaper() {
     if (!soundEnabled) return;
     paper.currentTime = 0;
-    paper.volume = 0.3;
+    paper.volume = 0.1;
     paper.play().catch(() => {});
   }
 
@@ -7619,10 +7648,10 @@ window.__wallIntroLegacy = function () {
   audio.style.cssText = "position:fixed;left:-9999px;width:0;height:0;opacity:0;pointer-events:none";
   document.body.appendChild(audio);
 
-  var want = true, vol = 0.14, fadeT = null;
-  try { var sv = localStorage.getItem("bday-bgm-vol"); if (sv) vol = parseFloat(sv); } catch (e) {}
-  if (isNaN(vol) || vol < 0) vol = 0.14;
-  vol = Math.min(0.5, vol);
+  var want = true, vol = 0.05, fadeT = null;
+  try { var sv = localStorage.getItem("bday-bgm-vol2"); if (sv) vol = parseFloat(sv); } catch (e) {}
+  if (isNaN(vol) || vol < 0) vol = 0.05;
+  vol = Math.min(0.22, vol);
 
   function target() { return Math.min(1, Math.max(0, vol * 1.55)); }
 
@@ -7668,7 +7697,7 @@ window.__wallIntroLegacy = function () {
 
   range.addEventListener("input", function (e) {
     e.stopPropagation();
-    vol = Math.max(0, Math.min(0.5, parseFloat(range.value) / 100));
+    vol = Math.max(0, Math.min(0.22, parseFloat(range.value) / 100));
     if (lv) lv.textContent = String(Math.round(vol * 100));
     try { localStorage.setItem("bday-bgm-vol", String(vol)); } catch (e2) {}
     if (vol <= 0.001) { want = false; stop(); return; }
@@ -7756,6 +7785,51 @@ window.__wallIntroLegacy = function () {
     if (cached) window.__dmSync(JSON.parse(cached));
   } catch (e) {}
   tick();
+})();
+</script>
+<script>
+/* ---------- 首次进入：留名窗口 ---------- */
+(function () {
+  var mask = document.getElementById('nickMask');
+  if (!mask) return;
+  var input = document.getElementById('nickInput');
+  var ok = document.getElementById('nickOk');
+  var skip = document.getElementById('nickSkip');
+  var KEY = 'bday-nick';
+  var saved = '';
+  try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
+
+  function fillName() {
+    var el = document.getElementById('name');
+    if (el && !el.value && saved) el.value = saved;
+  }
+
+  function closeNick(v) {
+    if (v) {
+      saved = v;
+      try { localStorage.setItem(KEY, v); } catch (e) {}
+    }
+    mask.hidden = true;
+    fillName();
+  }
+
+  if (saved) { mask.hidden = true; }
+  else {
+    mask.hidden = false;
+    setTimeout(function () { if (input) input.focus(); }, 260);
+  }
+
+  if (ok) ok.addEventListener('click', function () {
+    var v = ((input && input.value) || '').trim().replace(/\s+/g, ' ').slice(0, 12);
+    if (!v) { if (input) input.focus(); return; }
+    closeNick(v);
+  });
+  if (input) input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && ok) ok.click(); });
+  if (skip) skip.addEventListener('click', function () { closeNick(''); });
+
+  fillName();
+  setTimeout(fillName, 900);
+  setTimeout(fillName, 2400);
 })();
 </script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(function(){});}</script>

@@ -251,14 +251,25 @@ button.danger{border-color:rgba(217,138,122,.4);color:var(--danger)}
     var recent = stats.recent || [];
     vlistEl.innerHTML = '';
     if (!recent.length){ vsumEl.textContent = '还没有人到访'; return; }
-    var phones = 0, pcs = 0, wx = 0;
+
+    var seen = {}, uniq = [];
     recent.forEach(function(x){
-      var p = parseUA(x.ua);
+      var k = x.v || ('t' + x.t);
+      if (!seen[k]){ seen[k] = { item: x, n: 0, last: x.t }; uniq.push(seen[k]); }
+      seen[k].n++;
+      if (x.t > seen[k].last){ seen[k].last = x.t; seen[k].item = x; }
+    });
+
+    var phones = 0, pcs = 0, wx = 0;
+    uniq.forEach(function(g){
+      var p = parseUA(g.item.ua);
       if (p.device === '电脑') pcs++; else phones++;
       if (p.wx) wx++;
     });
-    vsumEl.innerHTML = '手机 <b>' + phones + '</b> · 电脑 <b>' + pcs + '</b> · 微信内 <b>' + wx + '</b> · 今日 <b>' + (stats.today || 0) + '</b>';
-    recent.slice(0, 24).forEach(function(x){
+    vsumEl.innerHTML = '手机 <b>' + phones + '</b> · 电脑 <b>' + pcs + '</b> · 微信内 <b>' + wx + '</b> · 今日 <b>' + (stats.today || 0) + '</b> · 去重后 <b>' + uniq.length + '</b>';
+
+    uniq.slice(0, 24).forEach(function(g){
+      var x = g.item;
       var p = parseUA(x.ua);
       var icon = p.device === '电脑' ? '💻' : (p.device === '平板' ? '▭' : '📱');
       var row = document.createElement('div');
@@ -268,11 +279,11 @@ button.danger{border-color:rgba(217,138,122,.4);color:var(--danger)}
       var parts = [icon + ' ' + p.device, p.brand || ''];
       if (p.model) parts.push(p.model);
       parts.push(p.os, p.app);
-      dev.textContent = parts.filter(Boolean).join(' · ');
-      dev.title = x.ua || '';
+      dev.textContent = parts.filter(Boolean).join(' · ') + (g.n > 1 ? ' ×' + g.n : '');
+      dev.title = (x.ua || '') + ' · 共 ' + g.n + ' 次';
       var tm = document.createElement('span');
       tm.className = 'vtime';
-      tm.textContent = hhmm(x.t);
+      tm.textContent = hhmm(g.last);
       row.appendChild(dev);
       row.appendChild(tm);
       vlistEl.appendChild(row);

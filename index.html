@@ -1337,7 +1337,7 @@
           await ambientAudio.play();
           ambientStarted = true;
           soundToggle.classList.remove("needs-gesture");
-          fadeAudio(ambientAudio, 0.16, 1600);
+          fadeAudio(ambientAudio, 0.06, 1600);
           syncSoundButton();
         } catch {
           if (soundEnabled) {
@@ -1357,7 +1357,7 @@
       function playPageSound() {
         if (!soundEnabled) return;
         pageAudio.currentTime = 0;
-        pageAudio.volume = 0.34;
+        pageAudio.volume = 0.1;
         pageAudio.play().catch(() => {});
       }
 
