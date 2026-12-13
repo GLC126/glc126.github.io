@@ -1,5 +1,5 @@
-/* 生日祝福墙 Service Worker：网络优先，失败回退缓存（子路径安全） */
-const CACHE = "wishwall-v4";
+/* 生日祝福墙 Service Worker：页面永远走网络（no-store），图片音频先缓存后更新 */
+const CACHE = "wishwall-v5";
 const SCOPE = self.registration.scope;
 const CORE = [SCOPE, SCOPE + "index.html"];
 self.addEventListener("install", (e) => {
@@ -22,11 +22,21 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== self.location.origin) return;
   if (/\/api\//.test(url.pathname)) return;
   if (req.mode === "navigate" || /\.html$/.test(url.pathname)) {
-    e.respondWith(fetch(req).then((r) => put(req, r)).catch(() => caches.match(req).then((h) => h || caches.match(SCOPE))));
+    const u = new URL(req.url);
+    u.searchParams.set("_v", String(Math.floor(Date.now() / 300000)));
+    e.respondWith(
+      fetch(u.toString(), { cache: "no-store" })
+        .then((r) => put(req, r))
+        .catch(() => caches.match(req).then((h) => h || caches.match(SCOPE)))
+    );
     return;
   }
-  e.respondWith(caches.match(req).then((hit) => {
-    const net = fetch(req).then((r) => put(req, r)).catch(() => hit);
-    return hit || net;
-  }));
+  if (/\.(?:mp3|m4a|png|jpe?g|webp|gif|woff2?|ttf|otf|svg|ico)$/.test(url.pathname)) {
+    e.respondWith(caches.match(req).then((hit) => {
+      const net = fetch(req).then((r) => put(req, r)).catch(() => hit);
+      return hit || net;
+    }));
+    return;
+  }
+  e.respondWith(fetch(req, { cache: "no-store" }).catch(() => caches.match(req).then((h) => h || new Response("", { status: 504 }))));
 });

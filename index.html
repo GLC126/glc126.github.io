@@ -1849,7 +1849,7 @@
 (function(){
   if (!("serviceWorker" in navigator)) return;
   window.addEventListener("load", function(){
-    setTimeout(function(){ navigator.serviceWorker.register("./sw.js").catch(function(){}); }, 1200);
+    setTimeout(function(){ navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(function(){}); }, 1200);
   });
 })();
 </script>
