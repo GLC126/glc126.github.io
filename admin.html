@@ -67,6 +67,19 @@ button.danger{border-color:rgba(217,138,122,.4);color:var(--danger)}
 .tag b{color:var(--dim);font-weight:400}
 .item .acts{display:flex;gap:8px}
 .item button{padding:7px 12px;font-size:12px;border-radius:8px}
+.visitors{border-bottom:1px solid var(--line);padding:16px 0 18px}
+.auto{font-size:11px;color:var(--faint);letter-spacing:.1em;padding:10px 0 12px;display:flex;align-items:center;gap:8px}
+.auto i{width:5px;height:5px;border-radius:50%;background:#7fd0a0;display:inline-block;animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.35}50%{opacity:1}}
+.vtitle{font-size:11px;letter-spacing:.2em;color:var(--faint);margin-bottom:10px}
+.vsum{font-size:12px;color:var(--dim);margin-bottom:12px}
+.vsum b{color:var(--ink);font-weight:500}
+.vlist{display:flex;flex-direction:column;gap:1px}
+.vrow{display:flex;align-items:baseline;gap:10px;padding:8px 0;border-bottom:1px dashed rgba(241,236,224,.07);font-size:13px}
+.vrow:last-child{border-bottom:0}
+.vdev{flex:1;min-width:0;color:rgba(241,236,224,.86);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vtime{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+.vua{display:none}
 .empty{text-align:center;color:var(--faint);padding:56px 0;font-size:14px}
 .foot{margin-top:26px;display:flex;gap:10px;justify-content:space-between}
 .toast{
@@ -104,7 +117,17 @@ button.danger{border-color:rgba(217,138,122,.4);color:var(--danger)}
       <div class="stat"><b id="sCount">–</b><span class="mono">留言</span></div>
       <div class="stat"><b id="sLikes">–</b><span class="mono">总赞</span></div>
       <div class="stat"><b id="sLast">–</b><span class="mono">最近一条</span></div>
+      <div class="stat"><b id="sPv">–</b><span class="mono">到访</span></div>
+      <div class="stat"><b id="sUv">–</b><span class="mono">独立</span></div>
     </div>
+
+    <div class="auto mono"><i></i>实时刷新 · <span id="lastAt">－</span></div>
+
+    <section class="visitors">
+      <div class="vtitle mono">最近到访 · 设备</div>
+      <div class="vsum" id="vsum">读取中…</div>
+      <div class="vlist" id="vlist"></div>
+    </section>
 
     <div id="list"></div>
     <div class="empty" id="empty" hidden>这个房间还没有留言。</div>
@@ -133,6 +156,7 @@ button.danger{border-color:rgba(217,138,122,.4);color:var(--danger)}
   function $(s){ return document.querySelector(s); }
   var gateEl = $('#gate'), panelEl = $('#panel'), keyEl = $('#key'), msgEl = $('#msg');
   var roomEl = $('#room'), listEl = $('#list'), emptyEl = $('#empty'), toastEl = $('#toast');
+  var vsumEl = $('#vsum'), vlistEl = $('#vlist');
 
   function toast(t){
     toastEl.textContent = t;
@@ -166,6 +190,93 @@ button.danger{border-color:rgba(217,138,122,.4);color:var(--danger)}
     var t = new Date(ts);
     function p(n){ return n < 10 ? '0' + n : '' + n; }
     return t.getFullYear() + '.' + p(t.getMonth() + 1) + '.' + p(t.getDate()) + ' ' + p(t.getHours()) + ':' + p(t.getMinutes());
+  }
+
+  var stats = null;
+
+  function parseUA(ua){
+    ua = ua || '';
+    var s = ua.toLowerCase();
+    var p = { os: '未知', device: '其他', brand: '', app: '浏览器', wx: false, model: '' };
+    if (/micromessenger/.test(s)) { p.app = '微信'; p.wx = true; }
+    else if (/(^|\s)qq\//.test(s)) p.app = 'QQ';
+    else if (/alipay/.test(s)) p.app = '支付宝';
+    else if (/weibo/.test(s)) p.app = '微博';
+    else if (/edg\//.test(s)) p.app = 'Edge';
+    else if (/fxios|firefox/.test(s)) p.app = 'Firefox';
+    else if (/chrome\/|crios/.test(s)) p.app = 'Chrome';
+    else if (/safari/.test(s)) p.app = 'Safari';
+
+    if (/iphone/.test(s)) { p.os = 'iOS'; p.device = '手机'; p.brand = 'iPhone'; }
+    else if (/ipad/.test(s)) { p.os = 'iPadOS'; p.device = '平板'; p.brand = 'iPad'; }
+    else if (/openharmony|harmonyos/.test(s)) { p.os = '鸿蒙'; p.device = '手机'; p.brand = '华为/荣耀'; }
+    else if (/android/.test(s)) {
+      p.os = 'Android'; p.device = '手机';
+      var m = ua.match(/Android[^;)]*;\s*([^;)]+)/i);
+      if (m) {
+        var model = m[1].trim();
+        if (!/^(k|wv|mobile|en-us|zh-cn)$/i.test(model)) p.model = model.slice(0, 22);
+      }
+      if (/huawei|honor|hihonor|hmscore/.test(s)) p.brand = '华为/荣耀';
+      else if (/xiaomi|redmi|poco|\bmi\s|\bm20|\bm21/.test(s)) p.brand = '小米/红米';
+      else if (/oppo|realme|oneplus/.test(s)) p.brand = 'OPPO/一加';
+      else if (/vivo|iqoo/.test(s)) p.brand = 'vivo';
+      else if (/samsung|\bsm-/.test(s)) p.brand = '三星';
+      else if (/meizu/.test(s)) p.brand = '魅族';
+    }
+    else if (/windows/.test(s)) { p.os = 'Windows'; p.device = '电脑'; p.brand = 'PC'; }
+    else if (/mac os x|macintosh/.test(s)) { p.os = 'macOS'; p.device = '电脑'; p.brand = 'Mac'; }
+    else if (/linux/.test(s)) { p.os = 'Linux'; p.device = '电脑'; }
+    if (p.os === '未知' && p.wx) p.device = '手机';
+    return p;
+  }
+
+  function hhmm(ts){
+    var t = new Date(ts);
+    function q(n){ return n < 10 ? '0' + n : '' + n; }
+    return q(t.getHours()) + ':' + q(t.getMinutes());
+  }
+
+  function loadStats(){
+    return req('/stats?r=' + encodeURIComponent(room))
+      .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function(j){ stats = j; renderVisitors(); })
+      .catch(function(){ if (vsumEl) vsumEl.textContent = '读不到访客数据'; });
+  }
+
+  function renderVisitors(){
+    if (!stats || !vsumEl || !vlistEl) return;
+    $('#sPv').textContent = stats.pv == null ? '–' : stats.pv;
+    $('#sUv').textContent = stats.uv == null ? '–' : stats.uv;
+    var recent = stats.recent || [];
+    vlistEl.innerHTML = '';
+    if (!recent.length){ vsumEl.textContent = '还没有人到访'; return; }
+    var phones = 0, pcs = 0, wx = 0;
+    recent.forEach(function(x){
+      var p = parseUA(x.ua);
+      if (p.device === '电脑') pcs++; else phones++;
+      if (p.wx) wx++;
+    });
+    vsumEl.innerHTML = '手机 <b>' + phones + '</b> · 电脑 <b>' + pcs + '</b> · 微信内 <b>' + wx + '</b> · 今日 <b>' + (stats.today || 0) + '</b>';
+    recent.slice(0, 24).forEach(function(x){
+      var p = parseUA(x.ua);
+      var icon = p.device === '电脑' ? '💻' : (p.device === '平板' ? '▭' : '📱');
+      var row = document.createElement('div');
+      row.className = 'vrow';
+      var dev = document.createElement('span');
+      dev.className = 'vdev';
+      var parts = [icon + ' ' + p.device, p.brand || ''];
+      if (p.model) parts.push(p.model);
+      parts.push(p.os, p.app);
+      dev.textContent = parts.filter(Boolean).join(' · ');
+      dev.title = x.ua || '';
+      var tm = document.createElement('span');
+      tm.className = 'vtime';
+      tm.textContent = hhmm(x.t);
+      row.appendChild(dev);
+      row.appendChild(tm);
+      vlistEl.appendChild(row);
+    });
   }
 
   function render(){
@@ -242,6 +353,9 @@ button.danger{border-color:rgba(217,138,122,.4);color:var(--danger)}
       .then(function(j){
         list = (j.wishes || []).slice().sort(function(a, b){ return b.ts - a.ts; });
         render();
+        loadStats();
+        var la = $('#lastAt');
+        if (la) la.textContent = new Date().toLocaleTimeString('zh-CN', { hour12: false });
         return true;
       })
       .catch(function(e){
@@ -303,14 +417,26 @@ button.danger{border-color:rgba(217,138,122,.4);color:var(--danger)}
     next();
   }
 
+  var autoT = null;
+  function stopAuto(){ if (autoT){ clearInterval(autoT); autoT = null; } }
+  function startAuto(){
+    stopAuto();
+    autoT = setInterval(function(){
+      if (document.hidden || panelEl.hidden || busy) return;
+      load();
+    }, 15000);
+  }
+
   function enter(){
     gateEl.hidden = true;
     panelEl.hidden = false;
     roomEl.value = room;
     load();
+    startAuto();
   }
   function logout(){
     key = '';
+    stopAuto();
     try { sessionStorage.removeItem(KEY_STORE); } catch (e) {}
     panelEl.hidden = true;
     gateEl.hidden = false;
