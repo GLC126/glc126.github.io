@@ -144,7 +144,7 @@ button.danger{border-color:rgba(217,138,122,.4);color:var(--danger)}
   function req(path, opt){
     opt = opt || {};
     var ctrl = new AbortController();
-    var timer = setTimeout(function(){ ctrl.abort(); }, 12000);
+    var timer = setTimeout(function(){ ctrl.abort(); }, 20000);
     var headers = Object.assign({}, opt.headers || {});
     if (key) headers['x-admin-key'] = key;
     return fetch(API + path, {
@@ -337,7 +337,7 @@ button.danger{border-color:rgba(217,138,122,.4);color:var(--danger)}
           msgEl.textContent = '口令不对，再想想';
         }
       })
-      .catch(function(){ key = ''; msgEl.textContent = '连不上服务器，稍后再试'; })
+      .catch(function(){ key = ''; msgEl.textContent = '网络有点慢，再点一次「进后台」'; })
       .then(function(){ $('#login').disabled = false; });
   }
 
